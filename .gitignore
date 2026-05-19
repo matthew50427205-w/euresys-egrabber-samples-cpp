@@ -1,0 +1,29 @@
+# Build output
+x64/
+Debug/
+Release/
+*.obj
+*.pdb
+*.iobj
+*.ipdb
+*.tlog
+*.log
+*.lastbuildstate
+*.lib
+*.exp
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.aps
+*.ncb
+*.sdf
+*.opensdf
+*.VC.db
+*.VC.opendb
+ipch/
+
+# Euresys config scripts (camera-specific, not part of samples)
+config-rg.js
+config-sc.js

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   ===========================================================================
+   Common.props  -  모든 예제 프로젝트가 공유하는 빌드 설정
+   ===========================================================================
+   - eGrabber include 경로 / 매크로 / 런타임 / x64 등을 한 곳에 정의.
+   - 예제마다 다른 부분(소스 파일, OpenCV 추가 등) 만 각 .vcxproj 에 둔다.
+   ===========================================================================
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <PropertyGroup Label="UserMacros">
+    <!--
+      eGrabber SDK 경로. 환경변수 EGRABBER_DIR 가 정의되어 있으면 그것을 우선 사용.
+      없으면 기본 설치 경로를 사용한다.
+    -->
+    <EGrabberDir Condition="'$(EGrabberDir)' == '' AND '$(EGRABBER_DIR)' != ''">$(EGRABBER_DIR)</EGrabberDir>
+    <EGrabberDir Condition="'$(EGrabberDir)' == ''">C:\Program Files\Euresys\eGrabber</EGrabberDir>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <!-- C++14 이상, eGrabber 헤더 inclusion -->
+      <LanguageStandard>stdcpp14</LanguageStandard>
+      <AdditionalIncludeDirectories>$(EGrabberDir)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- 공식 샘플과 동일한 매크로들 -->
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;_CRT_SECURE_NO_DEPRECATE;_SCL_SECURE_NO_WARNINGS;_SCL_SECURE_NO_DEPRECATE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- /utf-8: 소스 파일과 실행 파일 문자셋을 UTF-8로 고정.
+           없으면 MSVC가 한국어(UTF-8)를 CP949로 오독해 파싱 오류 발생. -->
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <!-- 예외 사용 (eGrabber 가 예외로 오류 전달) -->
+      <ExceptionHandling>Sync</ExceptionHandling>
+    </ClCompile>
+    <Link>
+      <!-- Console 어플리케이션 -->
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <TargetMachine>MachineX64</TargetMachine>
+    </Link>
+    <Midl>
+      <TargetEnvironment>X64</TargetEnvironment>
+    </Midl>
+  </ItemDefinitionGroup>
+
+  <!-- Debug 전용 -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <MinimalRebuild>true</MinimalRebuild>
+      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <!-- Release 전용 -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>
