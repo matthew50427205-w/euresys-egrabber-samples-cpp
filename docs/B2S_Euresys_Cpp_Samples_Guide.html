@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>B2S | Euresys eGrabber C++ 샘플 가이드</title>
+<style>
+  /* ───── Page setup ─────
+     머리글(로고) / 바닥글(자산 안내 + 페이지 번호) 은 Puppeteer 의
+     headerTemplate / footerTemplate 로 처리하므로 여기서는 @page 마진만 설정.
+     실제 마진 값은 Puppeteer page.pdf() 호출의 margin 옵션이 우선한다. */
+  @page {
+    size: A4;
+    margin: 28mm 18mm 22mm 18mm;
+  }
+
+  @page :first {
+    margin: 0;   /* 표지는 풀 블리드 */
+  }
+
+  /* ───── Reset / base ───── */
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif;
+    color: #1a1a1a;
+    font-size: 10.5pt;
+    line-height: 1.55;
+  }
+
+  /* ───── Color palette (B2S) ───── */
+  /* Navy: #142E5C ~ #1A3A6E   /   Teal: #1FA59A ~ #14B5A6 */
+
+  /* ───── Cover ─────
+     표지는 별도 HTML(generate-pdf.js 의 buildCoverHtml) 로 1페이지에 정확히 맞춰
+     렌더링되므로 여기서는 일반 A4 사이즈로 둔다. */
+  .cover {
+    height: 297mm;
+    width:  210mm;
+    background: #142E5C;
+    color: white;
+    position: relative;
+    page-break-after: always;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+  .cover .logo-wrap {
+    background: white;
+    padding: 24px 36px;
+    border-radius: 8px;
+    margin-bottom: 50px;
+  }
+  .cover .logo-wrap img {
+    height: 70px;
+  }
+  .cover h1 {
+    font-size: 42pt;
+    font-weight: 700;
+    margin: 0 0 14px 0;
+    letter-spacing: -1px;
+  }
+  .cover h2 {
+    font-size: 22pt;
+    font-weight: 300;
+    margin: 0 0 60px 0;
+    color: #BDE6E0;
+    letter-spacing: -0.5px;
+  }
+  .cover .subtitle {
+    font-size: 14pt;
+    color: #BDE6E0;
+    margin-bottom: 80px;
+  }
+  .cover .meta {
+    position: absolute;
+    bottom: 40mm;
+    font-size: 11pt;
+    color: #9FB6D5;
+    letter-spacing: 1px;
+  }
+  .cover .accent-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 8mm;
+    background: #1FA59A;
+  }
+
+  /* ───── Headings ───── */
+  h1.chapter-title {
+    font-size: 22pt;
+    color: #142E5C;
+    border-bottom: 3px solid #1FA59A;
+    padding-bottom: 8px;
+    margin-top: 6px;
+    margin-bottom: 18px;
+    page-break-before: always;
+    page-break-after: avoid;
+  }
+  h1.chapter-title:first-of-type {
+    page-break-before: auto;
+  }
+  h2 {
+    font-size: 14pt;
+    color: #1A3A6E;
+    margin-top: 22px;
+    margin-bottom: 8px;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 12pt;
+    color: #1FA59A;
+    margin-top: 16px;
+    margin-bottom: 6px;
+    page-break-after: avoid;
+  }
+
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0 10px 22px; }
+  li { margin: 3px 0; }
+
+  /* ───── Code ───── */
+  code {
+    font-family: 'Consolas', 'Courier New', monospace;
+    background: #EEF2F7;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 9.5pt;
+    color: #142E5C;
+  }
+  pre {
+    font-family: 'Consolas', 'Courier New', monospace;
+    background: #F5F7FA;
+    border-left: 3px solid #1FA59A;
+    padding: 10px 14px;
+    font-size: 9pt;
+    line-height: 1.4;
+    overflow: visible;
+    page-break-inside: avoid;
+    white-space: pre;
+    margin: 8px 0;
+  }
+  pre code { background: none; padding: 0; color: #1a1a1a; }
+
+  /* ───── Tables ───── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0;
+    font-size: 9.5pt;
+    page-break-inside: avoid;
+  }
+  th {
+    background: #142E5C;
+    color: white;
+    padding: 7px 9px;
+    text-align: left;
+    font-weight: 600;
+  }
+  td {
+    padding: 6px 9px;
+    border-bottom: 1px solid #DDE3EA;
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: #F8FAFC; }
+
+  /* ───── Callout boxes ───── */
+  .note, .tip, .warn {
+    margin: 10px 0;
+    padding: 9px 14px;
+    border-left: 4px solid;
+    font-size: 9.5pt;
+    page-break-inside: avoid;
+  }
+  .note { border-color: #1FA59A; background: #F0FAF8; }
+  .tip  { border-color: #2D74D8; background: #EFF5FD; }
+  .warn { border-color: #E08800; background: #FFF6E8; }
+  .note .label, .tip .label, .warn .label {
+    font-weight: 700;
+    margin-right: 6px;
+  }
+  .note .label { color: #1FA59A; }
+  .tip .label  { color: #2D74D8; }
+  .warn .label { color: #E08800; }
+
+  /* ───── TOC ───── */
+  .toc h1 { color: #142E5C; border-bottom: 3px solid #1FA59A; padding-bottom: 8px; font-size: 22pt; }
+  .toc ol { list-style: none; margin-left: 0; padding-left: 0; }
+  .toc ol li { margin: 8px 0; font-size: 11pt; }
+  .toc ol li .num { color: #1FA59A; font-weight: 700; margin-right: 10px; display: inline-block; min-width: 28px; }
+
+  /* ───── Misc ───── */
+  .lead {
+    font-size: 11.5pt;
+    color: #1A3A6E;
+    margin-bottom: 18px;
+  }
+  .diagram {
+    font-family: 'Consolas', monospace;
+    font-size: 8.5pt;
+    line-height: 1.3;
+    background: #F5F7FA;
+    border: 1px solid #DDE3EA;
+    padding: 12px;
+    white-space: pre;
+    margin: 10px 0;
+    page-break-inside: avoid;
+  }
+  .badge {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 10px;
+    font-size: 8.5pt;
+    font-weight: 600;
+    color: white;
+    background: #1FA59A;
+  }
+  .badge.console { background: #5471A6; }
+  .badge.gui     { background: #1FA59A; }
+
+  .kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    border: 1px solid #BBC4D1;
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    background: #F5F7FA;
+    font-family: 'Consolas', monospace;
+    font-size: 9pt;
+    color: #142E5C;
+  }
+
+  hr.section {
+    border: none;
+    border-top: 1px solid #DDE3EA;
+    margin: 24px 0;
+  }
+
+  /* ───── Legal Notice page ───── */
+  .legal-notice {
+    page-break-before: always;
+    page-break-after: always;
+    padding-top: 6mm;
+  }
+  .legal-notice h1 {
+    font-size: 22pt;
+    color: #142E5C;
+    border-bottom: 3px solid #1FA59A;
+    padding-bottom: 8px;
+    margin-top: 6px;
+    margin-bottom: 24px;
+  }
+  .legal-notice h2 {
+    font-size: 12pt;
+    color: #1A3A6E;
+    margin-top: 20px;
+    margin-bottom: 6px;
+  }
+  .legal-notice p, .legal-notice li {
+    font-size: 10pt;
+    line-height: 1.65;
+  }
+  .legal-notice ul { margin-left: 18px; }
+  .legal-notice .stamp {
+    margin-top: 50px;
+    padding: 14px 18px;
+    border: 2px solid #142E5C;
+    background: #F8FAFC;
+    text-align: center;
+    font-size: 10pt;
+    color: #142E5C;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+
+  /* ───── Company Info page ───── */
+  .company-info {
+    page-break-before: always;
+    padding-top: 6mm;
+  }
+  .company-info h1 {
+    font-size: 22pt;
+    color: #142E5C;
+    border-bottom: 3px solid #1FA59A;
+    padding-bottom: 8px;
+    margin-top: 6px;
+    margin-bottom: 28px;
+  }
+  .company-info .info-card {
+    margin-top: 28px;
+    border: 1px solid #DDE3EA;
+    border-left: 4px solid #1FA59A;
+    padding: 22px 26px;
+    background: #F8FAFC;
+  }
+  .company-info .info-card .company-name {
+    font-size: 18pt;
+    font-weight: 700;
+    color: #142E5C;
+    margin-bottom: 18px;
+    letter-spacing: -0.3px;
+  }
+  .company-info .info-card .row {
+    display: flex;
+    padding: 6px 0;
+    border-bottom: 1px dashed #E0E5EC;
+    font-size: 10.5pt;
+  }
+  .company-info .info-card .row:last-child { border-bottom: none; }
+  .company-info .info-card .label {
+    width: 70px;
+    color: #1FA59A;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .company-info .info-card .value {
+    color: #1a1a1a;
+    flex: 1;
+  }
+  .company-info .closing {
+    margin-top: 40px;
+    text-align: center;
+    color: #888;
+    font-size: 9pt;
+    line-height: 1.7;
+  }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- 반복 머리글(로고)/바닥글은 Puppeteer headerTemplate / footerTemplate    -->
+<!-- 에서 처리. 본 HTML 에는 더 이상 page-header 요소가 없다.                -->
+<!-- ════════════════════════════════════════════════════════════ -->
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- COVER                                                          -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<div class="cover">
+  <div class="logo-wrap">
+    <img src="b2s_logo.png" alt="B2S">
+  </div>
+  <h1>Euresys eGrabber</h1>
+  <h2>C++ 샘플 가이드</h2>
+  <p class="subtitle">7가지 단계별 예제로 배우는 EGrabber C++ SDK</p>
+  <div class="meta">B2S &middot; Version 1.0 &middot; 2026.05</div>
+  <div class="accent-bar"></div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- LEGAL NOTICE                                                   -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<div class="legal-notice">
+  <h1>Legal Notice / 고지사항</h1>
+
+  <h2>1. 문서 소유권</h2>
+  <p>
+    본 문서의 모든 내용(텍스트, 도표, 코드 예제, 디자인, 구조)은
+    <strong>B2S Co., Ltd. (이하 &ldquo;B2S&rdquo;)</strong> 의 지적 자산입니다.
+    저작권법 및 관련 법률에 따라 보호되며, 무단으로 복제·수정·배포·공개할 수 없습니다.
+  </p>
+
+  <h2>2. 사용 범위</h2>
+  <p>본 문서는 B2S 가 고객사에 제공하는 학습 및 참고 자료입니다. 다음 행위는 사전 서면 동의 없이 금지됩니다:</p>
+  <ul>
+    <li>본 문서 전체 또는 일부의 복제·인쇄·배포</li>
+    <li>제3자에게 제공·공개·전송</li>
+    <li>전자 매체(웹사이트, 클라우드 저장소, 이메일 등)에 게시</li>
+    <li>원본 또는 파생 저작물의 상업적 이용</li>
+  </ul>
+
+  <h2>3. 기밀 유지</h2>
+  <p>
+    본 문서는 <strong>기밀 자료</strong> 로 취급되며, 수령자는 합리적인 보안 조치를 통해 외부 유출을 방지할 의무가 있습니다.
+    문서 폐기 시에는 안전한 방법으로 처리해야 합니다.
+  </p>
+
+  <h2>4. 제3자 SDK 저작권</h2>
+  <p>
+    본 문서에서 다루는 <strong>Euresys eGrabber SDK</strong> 의 저작권은 Euresys s.a. 에 있습니다.
+    SDK 자체의 라이선스 조항은 Euresys 의 별도 계약을 따릅니다.
+    본 문서는 SDK 의 사용 예시를 학습 목적으로 정리한 자료입니다.
+  </p>
+
+  <h2>5. 보증 및 책임 제한</h2>
+  <p>
+    본 문서의 코드 예제와 가이드는 학습 자료로 제공됩니다. 실제 운영 시스템에 적용할 경우
+    <strong>고객사 환경에 맞는 별도 검증</strong> 이 필요하며, 본 문서의 직접·간접 사용으로 발생하는 결과에 대해
+    B2S 는 별도 약정이 없는 한 책임을 지지 않습니다.
+  </p>
+
+  <div class="stamp">
+    본 문서는 B2S 의 자산입니다 &middot; CONFIDENTIAL &middot; All Rights Reserved
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- TOC                                                            -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<div class="toc">
+  <h1>목차</h1>
+  <ol>
+    <li><span class="num">1.</span> 개요</li>
+    <li><span class="num">2.</span> 시스템 요구사항</li>
+    <li><span class="num">3.</span> 빌드 및 실행 방법 (Visual Studio)</li>
+    <li><span class="num">4.</span> 샘플 01 — HelloEgrabber</li>
+    <li><span class="num">5.</span> 샘플 02 — SimpleGrab</li>
+    <li><span class="num">6.</span> 샘플 03 — CallbackGrab</li>
+    <li><span class="num">7.</span> 샘플 04 — MultiCamera</li>
+    <li><span class="num">8.</span> 샘플 05 — CameraParameters</li>
+    <li><span class="num">9.</span> 샘플 06 — OpenCvProcessing (라이브 디스플레이)</li>
+    <li><span class="num">10.</span> 샘플 07 — InspectionPipeline (검사 파이프라인)</li>
+    <li><span class="num">11.</span> 트러블슈팅</li>
+    <li><span class="num">12.</span> 부록 — 빠른 참조</li>
+  </ol>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- 1. 개요                                                        -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<h1 class="chapter-title">1. 개요</h1>
+
+<p class="lead">
+본 가이드는 <strong>Euresys eGrabber C++ SDK</strong> 를 Visual Studio 2022 / C++17 환경에서 사용하는 7가지 학습 예제를 단계별로 소개합니다.
+각 예제는 하나의 핵심 개념을 격리하여 보여주며, 점진적으로 복잡도가 증가하는 구조입니다.
+마지막 두 예제(06, 07)는 OpenCV 를 결합하여 실시간 디스플레이와 검사 파이프라인 패턴 예시를 시연합니다.
+</p>
+
+<h2>대상 독자</h2>
+<ul>
+  <li>Euresys eGrabber SDK 를 C++ 환경에서 처음 사용하는 엔지니어</li>
+  <li>머신비전 검사 시스템을 직접 통합·운영하는 C++ 개발자</li>
+  <li>실시간 그랩과 OpenCV 통합 구조를 학습하고자 하는 팀</li>
+  <li>C# 버전 가이드를 본 후 C++ 로 포팅하려는 개발자</li>
+</ul>
+
+<h2>샘플 한눈에 보기</h2>
+<table>
+  <thead>
+    <tr><th width="6%">번호</th><th width="22%">프로젝트</th><th width="12%">형태</th><th width="24%">핵심 패턴</th><th>학습 포인트</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>01</td><td>HelloEgrabber</td><td><span class="badge console">Console</span></td><td>Discovery</td><td>물리 보드 / 채널 / 카메라 구분</td></tr>
+    <tr><td>02</td><td>SimpleGrab</td><td><span class="badge console">Console</span></td><td>폴링 (Polling)</td><td><code>ScopedBuffer</code> RAII 동기 그랩</td></tr>
+    <tr><td>03</td><td>CallbackGrab</td><td><span class="badge console">Console</span></td><td>콜백 (Callback)</td><td><code>EGrabber&lt;CallbackSingleThread&gt;</code> 상속 + <code>onNewBufferEvent</code> override</td></tr>
+    <tr><td>04</td><td>MultiCamera</td><td><span class="badge console">Console</span></td><td>다중 카메라</td><td>카메라당 클래스 상속 + 인스턴스별 <code>std::atomic</code> 카운터</td></tr>
+    <tr><td>05</td><td>CameraParameters</td><td><span class="badge console">Console</span></td><td>GenICam</td><td><code>getString/getInteger/setFloat&lt;...&gt;()</code> + Helper 패턴</td></tr>
+    <tr><td>06</td><td>OpenCvProcessing</td><td><span class="badge gui">OpenCV</span></td><td>실시간 디스플레이</td><td><code>cv::imshow</code> 라이브 영상 + 다운스케일 + 키 입력</td></tr>
+    <tr><td>07</td><td>InspectionPipeline</td><td><span class="badge gui">OpenCV</span></td><td>검사 파이프라인 예시</td><td>콜백 → 검사 스레드 → 30Hz 디스플레이 + 히스토그램</td></tr>
+  </tbody>
+</table>
+
+<h2>학습 순서</h2>
+<p>
+01 → 02 → 03 순서로 진행하시는 것을 권장합니다. 01에서 SDK 의 발견(Discovery) 메커니즘을 이해하고,
+02 에서 가장 단순한 그랩 패턴을 익힌 뒤, 03 에서 콜백 모델로 확장합니다.
+04 는 OOP 관점에서 객체별 상태 분리를, 05 는 카메라 파라미터 제어를 다룹니다.
+06 부터는 OpenCV 를 결합하여 실시간 디스플레이 창을 띄우며, 마지막 07 에서 검사 시스템 통합의
+3단계 파이프라인(콜백 → 검사 → 메인 디스플레이) 구조를 학습합니다.
+</p>
+
+<div class="note">
+  <span class="label">참고</span> 본 가이드의 모든 샘플은 실제 Coaxlink/Grablink 하드웨어가 없어도
+  <strong>PlayLink 시뮬레이터</strong> 로 자동 대체되어 동작합니다.
+</div>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- 2. 시스템 요구사항                                              -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<h1 class="chapter-title">2. 시스템 요구사항</h1>
+
+<h2>운영체제 및 런타임</h2>
+<table>
+  <tbody>
+    <tr><td width="30%"><strong>운영체제</strong></td><td>Windows 10 / 11 (x64)</td></tr>
+    <tr><td><strong>아키텍처</strong></td><td>x64 (Coaxlink DMA 정렬 요구사항)</td></tr>
+    <tr><td><strong>개발 환경</strong></td><td>Visual Studio 2022 (또는 그 이상)</td></tr>
+    <tr><td><strong>C++ 표준</strong></td><td>C++17 이상 (구조적 바인딩, <code>std::filesystem</code>, <code>std::optional</code> 활용)</td></tr>
+    <tr><td><strong>Platform Toolset</strong></td><td>v143 (MSVC 19.3x — VS 2022 기본)</td></tr>
+    <tr><td><strong>Euresys eGrabber</strong></td><td>26.04 이상 권장 (C++ 헤더 <code>&lt;EGrabber.h&gt;</code> 등 제공)</td></tr>
+    <tr><td><strong>하드웨어</strong></td><td>Coaxlink / Grablink 보드 (또는 PlayLink 시뮬레이터)</td></tr>
+  </tbody>
+</table>
+
+<h2>Visual Studio 워크로드</h2>
+<p>Visual Studio Installer 에서 다음 워크로드가 설치되어 있어야 합니다:</p>
+<ul>
+  <li><strong>C++ 데스크톱 개발</strong> (Desktop development with C++) — MSVC, Windows SDK, MSBuild C++ 도구</li>
+  <li><strong>Windows 10/11 SDK</strong> (워크로드 설치 시 자동 포함)</li>
+</ul>
+
+<h2>외부 의존성</h2>
+<ul>
+  <li><strong>Euresys eGrabber SDK</strong> — Euresys 가 제공 (C++ 헤더 + 런타임 .cti 파일)</li>
+  <li><strong>vcpkg</strong> — C++ 패키지 관리자 (샘플 06, 07 만 사용 — 자세한 내용은 아래)</li>
+  <li><strong>OpenCV 4</strong> — vcpkg 로 자동 설치 (샘플 06, 07 만 사용)</li>
+</ul>
+
+<h2>vcpkg 와 OpenCV 권장 버전</h2>
+<p>
+샘플 06 (OpenCvProcessing) 과 07 (InspectionPipeline) 은 픽셀 변환(BGR8) / 다운스케일 / 디스플레이 / 디스크 저장에
+<strong>OpenCV 4</strong> 를 사용합니다. C++ 에서 OpenCV 를 가장 깔끔하게 관리하는 방법은
+<strong>Microsoft 의 C++ 패키지 관리자 vcpkg</strong> 입니다.
+</p>
+
+<table>
+  <thead><tr><th width="34%">패키지 / 도구</th><th width="22%">권장 버전</th><th>역할</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>vcpkg</code></td>
+      <td>최신 (2026-04-08 또는 이후)</td>
+      <td>C++ 라이브러리 패키지 매니저. <code>github.com/microsoft/vcpkg</code> clone + bootstrap</td>
+    </tr>
+    <tr>
+      <td><code>opencv4:x64-windows</code></td>
+      <td><code>4.12.0</code></td>
+      <td>OpenCV 4 (Windows x64) — core / imgproc / imgcodecs / highgui 등 기본 모듈 포함</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>vcpkg 설치 (1회만)</h3>
+<pre><code>cd %USERPROFILE%
+git clone https://github.com/microsoft/vcpkg.git
+.\vcpkg\bootstrap-vcpkg.bat
+.\vcpkg\vcpkg.exe integrate install        :: Visual Studio MSBuild 자동 통합</code></pre>
+
+<h3>OpenCV 설치 (1회만)</h3>
+<pre><code>%USERPROFILE%\vcpkg\vcpkg.exe install opencv4:x64-windows</code></pre>
+
+<div class="note">
+  <span class="label">참고 — 빌드 시간</span>
+  vcpkg 가 OpenCV 와 의존성 17개 패키지(zlib, libpng, libjpeg-turbo, tiff, webp, abseil, protobuf 등)
+  를 소스에서 빌드하므로 첫 설치 시 <strong>약 30분</strong> 소요됩니다. 이후엔 바이너리 캐시가 동작하여 빠릅니다.
+</div>
+
+<div class="tip">
+  <span class="label">팁 — integrate install 의 효과</span>
+  <code>vcpkg integrate install</code> 한 번 실행하면 시스템의 모든 MSBuild C++ 프로젝트에서
+  <code>#include &lt;opencv2/...&gt;</code> 가 자동으로 동작합니다 (단, OpenCV 4 의 경우 헤더가
+  <code>include/opencv4/</code> 서브폴더에 있어 06/07 의 vcxproj 에는 명시적 include 경로가 추가되어 있습니다).
+</div>
+
+<h3>OpenCV 자동 link / DLL 배포</h3>
+<p>
+vcpkg 의 MSBuild 통합은 다음을 자동 처리합니다:
+</p>
+<ul>
+  <li><strong>자동 link</strong>: <code>VcpkgAutoLink=true</code> — 빌드 시 opencv_core4.lib 등 필요 라이브러리 자동 link</li>
+  <li><strong>DLL 자동 복사</strong>: <code>VcpkgApplocalDeps=true</code> — 빌드 후 출력 폴더에
+    <code>opencv_core4.dll</code>, <code>opencv_imgcodecs4.dll</code>, <code>libpng16.dll</code> 등 모든 의존 DLL 자동 배포</li>
+</ul>
+
+<h2>eGrabber 설치 위치 자동 탐지</h2>
+<p>
+솔루션 루트의 <code>Directory.Build.props</code> 파일이 eGrabber 설치 경로를 다음 우선순위로 자동 탐지합니다:
+</p>
+<ol>
+  <li>MSBuild 속성 <code>EGrabberDir</code> (수동 지정)</li>
+  <li>환경변수 <code>EGRABBER_DIR</code> (Euresys 인스톨러가 자동 설정)</li>
+  <li>기본 경로 <code>C:\Program Files\Euresys\eGrabber</code></li>
+</ol>
+
+<p>탐지된 include 경로 (<code>$(EGrabberDir)\include</code>) 가 모든 프로젝트의 추가 include 디렉토리에 자동 추가됩니다.</p>
+
+<div class="tip">
+  <span class="label">팁</span> 대부분의 경우 별도 설정 없이 즉시 빌드됩니다. Euresys 인스톨러가 환경변수를 자동으로 등록하기 때문입니다.
+</div>
+
+<h2>eGrabber C++ SDK 의 특징</h2>
+<ul>
+  <li><strong>헤더 전용 (header-only)</strong>: 별도 <code>.lib</code> link 불필요. <code>#include &lt;EGrabber.h&gt;</code> 만으로 사용 가능</li>
+  <li><strong>런타임 의존</strong>: <code>.cti</code> 파일을 동적으로 로드 (Coaxlink, Playlink 등 producer 별 모듈)</li>
+  <li><strong>RAII 친화적</strong>: <code>EGenTL</code>, <code>EGrabberDiscovery</code>, <code>EGrabber</code>, <code>ScopedBuffer</code> 모두 소멸자에서 자동 정리</li>
+  <li><strong>스레드 모델 선택</strong>: <code>EGrabber&lt;CallbackOnDemand&gt;</code>(폴링), <code>&lt;CallbackSingleThread&gt;</code>(콜백), <code>&lt;CallbackMultiThread&gt;</code> 중 선택</li>
+</ul>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- 3. 빌드 및 실행 방법 (Visual Studio)                            -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<h1 class="chapter-title">3. 빌드 및 실행 방법 (Visual Studio)</h1>
+
+<p class="lead">
+모든 빌드와 실행은 <strong>Visual Studio 2022 이상</strong> 에서 진행한다고 가정합니다.
+</p>
+
+<h2>1단계 — vcpkg + OpenCV 사전 설치 (샘플 06, 07 용, 1회만)</h2>
+<p>샘플 06, 07 만 OpenCV 를 사용하므로 01~05 만 보실 경우 이 단계는 건너뛰셔도 됩니다.</p>
+<pre><code>:: vcpkg clone + bootstrap
+cd %USERPROFILE%
+git clone https://github.com/microsoft/vcpkg.git
+.\vcpkg\bootstrap-vcpkg.bat
+
+:: Visual Studio MSBuild 자동 통합
+.\vcpkg\vcpkg.exe integrate install
+
+:: OpenCV 4 설치 (약 30분 소요)
+.\vcpkg\vcpkg.exe install opencv4:x64-windows</code></pre>
+
+<div class="note">
+  <span class="label">참고</span> 06, 07 의 <code>.vcxproj</code> 는 <code>$(USERPROFILE)\vcpkg</code> 경로를 기본으로 가정합니다.
+  다른 위치에 설치한 경우 vcxproj 의 <code>VcpkgRoot</code> 속성을 환경변수 등으로 명시해주세요.
+</div>
+
+<h2>2단계 — 솔루션 열기</h2>
+<ol>
+  <li>Visual Studio 실행</li>
+  <li><strong>파일 (File) → 열기 (Open) → 프로젝트/솔루션 (Project/Solution)</strong></li>
+  <li>저장소 루트의 <code>EuresysSamplesCpp.sln</code> 선택 후 열기</li>
+</ol>
+<p>또는 탐색기에서 <code>EuresysSamplesCpp.sln</code> 파일을 더블클릭하면 Visual Studio 가 자동으로 실행됩니다.</p>
+
+<h2>3단계 — 솔루션 구성 확인</h2>
+<p>Visual Studio 상단 툴바에서 다음 두 가지를 확인합니다:</p>
+<ul>
+  <li><strong>솔루션 구성 (Solution Configuration)</strong>: <code>Release</code> (개발 중에는 <code>Debug</code> 가능)</li>
+  <li><strong>솔루션 플랫폼 (Solution Platform)</strong>: <code>x64</code> (필수)</li>
+</ul>
+
+<div class="warn">
+  <span class="label">주의</span> 플랫폼을 <code>Win32</code> 로 설정하면 SDK 의 64비트 헤더/런타임과 호환되지 않습니다.
+  반드시 <strong>x64</strong> 로 설정하세요.
+</div>
+
+<h2>4단계 — 전체 솔루션 빌드</h2>
+<ul>
+  <li>메뉴: <strong>빌드 (Build) → 솔루션 빌드 (Build Solution)</strong></li>
+  <li>단축키: <span class="kbd">Ctrl</span> + <span class="kbd">Shift</span> + <span class="kbd">B</span> 또는 <span class="kbd">F6</span></li>
+</ul>
+<p>빌드 결과는 출력 창 (Output Window) 에 표시되며, "빌드: 성공 7, 실패 0" 처럼 나오면 정상입니다.</p>
+
+<div class="tip">
+  <span class="label">팁 — 빌드 출력 위치</span>
+  <code>Directory.Build.props</code> 가 모든 프로젝트의 출력을
+  <code>$(SolutionDir)build\$(Platform)\$(Configuration)\$(ProjectName)\</code> 로 통일합니다.
+  각 프로젝트 폴더가 깨끗이 유지되며 청소(Clean) 도 쉬워집니다.
+</div>
+
+<h2>5단계 — 시작 프로젝트 설정</h2>
+<p>실행할 프로젝트를 선택합니다:</p>
+<ul>
+  <li>솔루션 탐색기에서 실행할 프로젝트 (예: <code>01_HelloEgrabber</code>) 우클릭</li>
+  <li><strong>시작 프로젝트로 설정 (Set as Startup Project)</strong></li>
+</ul>
+<p>설정된 시작 프로젝트는 <strong>굵은 글씨</strong>로 표시됩니다.</p>
+
+<h2>6단계 — 실행</h2>
+<table>
+  <thead><tr><th width="30%">단축키 / 메뉴</th><th>동작</th></tr></thead>
+  <tbody>
+    <tr><td><span class="kbd">F5</span></td><td>디버그 시작 (디버거 부착)</td></tr>
+    <tr><td><span class="kbd">Ctrl</span> + <span class="kbd">F5</span></td><td>디버그하지 않고 시작 (빠른 실행)</td></tr>
+    <tr><td>디버그 → 시작</td><td>F5 와 동일</td></tr>
+  </tbody>
+</table>
+
+<h2>실행 모드별 동작</h2>
+
+<h3>콘솔 샘플 (01–05)</h3>
+<ul>
+  <li>실행 시 cmd 창이 새로 열리며 출력 표시</li>
+  <li>처리 완료 후 <code>"Press any key to exit..."</code> 메시지로 키 입력 대기 (<code>std::cin.get()</code>)</li>
+  <li>키를 누르면 창이 닫히며 종료</li>
+</ul>
+
+<h3>OpenCV 디스플레이 샘플 (06, 07)</h3>
+<ul>
+  <li>실행 시 콘솔 창과 <strong>OpenCV 영상 창</strong> 이 함께 표시</li>
+  <li>키 입력은 <strong>OpenCV 영상 창에 포커스가 있을 때만</strong> 인식됨</li>
+  <li><strong>ESC</strong> 또는 <strong>q</strong>: 종료</li>
+  <li>창의 <strong>X</strong> 버튼: 종료</li>
+  <li>OpenCV 의존 DLL 은 빌드 시 자동으로 출력 폴더에 복사됨</li>
+</ul>
+
+<div class="warn">
+  <span class="label">주의 — OpenCV 창 포커스</span>
+  콘솔에서 키를 눌러도 OpenCV 의 <code>cv::waitKey()</code> 는 받지 못합니다.
+  반드시 OpenCV 영상 창을 클릭하여 포커스를 준 후 키를 누르세요. 본 샘플은
+  Windows API (<code>SetForegroundWindow</code>) 로 시작 시 자동 포커스를 시도합니다.
+</div>
+
+<div class="note">
+  <span class="label">참고</span> Coaxlink 보드가 감지되지 않으면 자동으로 PlayLink 로 폴백됩니다.
+  콘솔 출력 첫 줄에 <code>"Producer : PlayLink"</code> 가 표시되면 시뮬레이터 모드입니다.
+</div>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- 4. 샘플 01 — HelloEgrabber                                     -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<h1 class="chapter-title">4. 샘플 01 — HelloEgrabber</h1>
+
+<p class="lead">
+PC 에 장착된 Coaxlink 보드와 연결된 카메라를 SDK 가 어떻게 발견하는지 확인합니다.
+물리 보드, 카메라 채널, 카메라 디바이스를 명확히 구분하여 표시합니다.
+</p>
+
+<h2>학습 포인트</h2>
+<ul>
+  <li>SDK 의 3계층 구조: <strong>Interface (보드)</strong> → <strong>EGrabber (채널)</strong> → <strong>Camera</strong></li>
+  <li><code>EGenTL</code> 생성 → <code>EGrabberDiscovery::discover()</code> 호출 → 결과 조회</li>
+  <li><code>interfaceCount()</code> 로 물리 보드 수, <code>egrabberCount()</code> 로 채널 수 확인</li>
+  <li>실 보드가 없으면 자동 PlayLink 폴백</li>
+  <li><code>EGrabber&lt;&gt;</code> 의 기본 템플릿 파라미터는 <code>CallbackOnDemand</code> (폴링 모델)</li>
+</ul>
+
+<h2>실행 출력 예시</h2>
+<pre>1) Trying to detect a real Coaxlink board...
+
+========================================
+  Scan with Coaxlink
+========================================
+interfaces : 1   (physical boards)
+egrabbers  : 2    (camera channels)
+cameras    : 2
+  [interface #0] PC3623 - Coaxlink Quad CXP-12 Value (2-camera, line-scan) - KQV00696
+  [egrabber #0] Device0  on  PC3623 - ... - KQV00696  (VL-16K3.5X2-C60I-2)
+  [egrabber #1] Device1  on  PC3623 - ... - KQV00696  (VL-16K3.5X2-C60I-2)
+  [camera #0]
+  [camera #1]
+
+--- First grabber details ---
+  Interface ID  : PC3623 - Coaxlink Quad CXP-12 Value (2-camera, line-scan) - KQV00696
+  Device ID     : Device0
+  Camera        : VIEWORKS VL-16K3.5X2-C60I-2
+  Width x Height: 16384 x 1
+  PixelFormat   : Mono8</pre>
+
+<h2>핵심 코드</h2>
+<pre><code>#include &lt;EGrabber.h&gt;
+#include &lt;EGrabberDiscovery.h&gt;
+using namespace Euresys;
+
+EGenTL gentl(Coaxlink());                              // RAII — 소멸자가 자동 정리
+EGrabberDiscovery discovery(gentl);
+discovery.discover();
+
+std::cout &lt;&lt; "interfaces : " &lt;&lt; discovery.interfaceCount() &lt;&lt; "\n";
+std::cout &lt;&lt; "egrabbers  : " &lt;&lt; discovery.egrabberCount() &lt;&lt; "\n";
+std::cout &lt;&lt; "cameras    : " &lt;&lt; discovery.cameraCount()   &lt;&lt; "\n";
+
+for (int i = 0; i &lt; discovery.interfaceCount(); ++i) {
+    EGrabberInfo info = discovery.interfaceInfo(i);
+    std::cout &lt;&lt; "  [interface #" &lt;&lt; i &lt;&lt; "] " &lt;&lt; info.interfaceID &lt;&lt; "\n";
+}
+
+for (int i = 0; i &lt; discovery.egrabberCount(); ++i) {
+    EGrabberInfo info = discovery.egrabbers(i);
+    std::cout &lt;&lt; "  [egrabber #" &lt;&lt; i &lt;&lt; "] "
+              &lt;&lt; info.deviceID &lt;&lt; "  on  " &lt;&lt; info.interfaceID;
+    if (info.isRemoteAvailable)
+        std::cout &lt;&lt; "  (" &lt;&lt; info.deviceModelName &lt;&lt; ")";
+    std::cout &lt;&lt; "\n";
+}</code></pre>
+
+<div class="tip">
+  <span class="label">팁</span> 두 채널의 <code>interfaceID</code> 가 동일하면 같은 물리 보드의 다른 채널입니다.
+  예를 들어 Coaxlink Quad CXP-12 (2-camera) 모델은 4개의 CXP 링크를 2채널로 묶어 사용합니다.
+</div>
+
+<div class="note">
+  <span class="label">C++ 의 RAII 와 비교</span>
+  C# 에서는 <code>using (var x = new T())</code> 로 자동 정리를 명시했지만,
+  C++ 에서는 스택 변수로 선언만 하면 블록을 벗어날 때 소멸자가 자동 호출되어 SDK 자원이 정리됩니다.
+</div>
+
+<h2>EGrabber 의 3가지 동작 모델</h2>
+<p>
+<code>EGrabber&lt;&gt;</code> 의 기본 템플릿 파라미터는 <code>CallbackOnDemand</code> 입니다.
+이름에 "Callback" 이 들어있지만 <strong>실제로는 폴링 모델</strong>이라는 점에 주의하세요.
+Euresys 명명 규약상 헷갈리는 부분이므로 표로 정리합니다:
+</p>
+
+<table>
+  <thead>
+    <tr><th width="36%">템플릿 파라미터</th><th width="14%">분류</th><th width="20%">SDK 내부 스레드</th><th>프레임 수신 방식</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>CallbackOnDemand</code> (기본)</td>
+      <td><strong>폴링</strong></td>
+      <td>없음</td>
+      <td>사용자가 <code>ScopedBuffer buf(grabber, timeout)</code> 호출 → 블로킹 대기</td>
+    </tr>
+    <tr>
+      <td><code>CallbackSingleThread</code></td>
+      <td>콜백</td>
+      <td>1개</td>
+      <td>SDK 가 <code>onNewBufferEvent</code> 자동 호출</td>
+    </tr>
+    <tr>
+      <td><code>CallbackMultiThread</code></td>
+      <td>콜백 (병렬)</td>
+      <td>여러 개</td>
+      <td>SDK 가 병렬로 콜백 디스패치</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="warn">
+  <span class="label">명명 주의</span>
+  "<code>CallbackOnDemand</code>" = "콜백을 사용자가 요청(demand)할 때만 처리" = <strong>폴링</strong>.
+  SDK 가 자동으로 콜백을 호출하지 않습니다. 본 가이드에서 "폴링 (<code>EGrabber&lt;&gt;</code>)"
+  이라고 표기되면 이 모델을 지칭합니다.
+</div>
+
+<p>
+본 가이드 샘플의 매핑:
+</p>
+<ul>
+  <li>샘플 02, 06: <code>EGrabber&lt;&gt;</code> → CallbackOnDemand → <strong>폴링</strong></li>
+  <li>샘플 03, 04, 07: <code>EGrabber&lt;CallbackSingleThread&gt;</code> 상속 → <strong>콜백</strong></li>
+</ul>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- 5. 샘플 02 — SimpleGrab                                        -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<h1 class="chapter-title">5. 샘플 02 — SimpleGrab</h1>
+
+<p class="lead">
+콜백 없이 N장의 영상을 동기적으로 받아오는 가장 기본 그랩 패턴입니다.
+<code>ScopedBuffer</code> 의 RAII 동작과 SDK 의 동기 API 사용법을 다룹니다.
+</p>
+
+<h2>학습 포인트</h2>
+<ul>
+  <li><code>reallocBuffers(N)</code> — DMA 버퍼 사전 할당</li>
+  <li><code>start(frameCount, controlRemoteDevice)</code> — N장 그랩 시작 + 자동 정지</li>
+  <li><code>ScopedBuffer</code> — 소멸자에서 자동으로 SDK 큐에 반환 (RAII)</li>
+  <li><code>getInfo&lt;T&gt;(gc::BUFFER_INFO_*)</code> — 프레임 메타정보 조회</li>
+  <li>타임아웃 시 <code>gentl_error</code> 예외 발생 — try/catch 로 처리</li>
+</ul>
+
+<h2>그랩 루프</h2>
+<pre><code>EGrabber&lt;&gt; grabber(discovery.egrabbers(0));   // CallbackOnDemand (폴링)
+grabber.reallocBuffers(BUFFER_COUNT);
+grabber.start(FRAMES_TO_GRAB, true);
+
+for (int i = 0; i &lt; FRAMES_TO_GRAB; ++i) {
+    try {
+        ScopedBuffer buf(grabber, 1000);   // 1000ms 타임아웃
+
+        void*    base = buf.getInfo&lt;void*&gt;   (gc::BUFFER_INFO_BASE);
+        uint64_t ts   = buf.getInfo&lt;uint64_t&gt;(gc::BUFFER_INFO_TIMESTAMP);
+        uint64_t fid  = buf.getInfo&lt;uint64_t&gt;(gc::BUFFER_INFO_FRAMEID);
+        size_t   size = buf.getInfo&lt;size_t&gt;  (gc::BUFFER_INFO_SIZE);
+
+        std::cout &lt;&lt; "Frame " &lt;&lt; (i + 1)
+                  &lt;&lt; " | FID=" &lt;&lt; fid
+                  &lt;&lt; " | size=" &lt;&lt; size &lt;&lt; " B"
+                  &lt;&lt; " | ts=" &lt;&lt; ts &lt;&lt; " us"
+                  &lt;&lt; " | base=" &lt;&lt; base &lt;&lt; "\n";
+    }
+    catch (const gentl_error&amp;) {
+        std::cerr &lt;&lt; "(timeout)\n";
+    }
+    // buf 의 소멸자가 여기서 호출됨 → SDK 큐로 자동 반환
+}</code></pre>
+
+<h2>실행 출력 예시</h2>
+<pre>Producer : Coaxlink
+Grabber opened - VL-16K3.5X2-C60I-2 (16384 x 1)
+Grab started (requesting 10 frames)
+
+Frame 1 | FID=0 | size=16384000 B | ts=76433073554 us | base=000002A7A71C2040
+Frame 2 | FID=1 | size=16384000 B | ts=76433210634 us | base=000002A7A817E040
+... (8 more frames)
+
+Grab complete</pre>
+
+<h2>커스터마이징 포인트</h2>
+<ul>
+  <li><code>BUFFER_COUNT = 4</code> — DMA 버퍼 개수 (높은 fps 일수록 크게)</li>
+  <li><code>FRAMES_TO_GRAB = 10</code> — 받을 프레임 수</li>
+  <li><code>ScopedBuffer(grabber, 1000)</code> — 1000ms 타임아웃 (필요 시 조정)</li>
+</ul>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- 6. 샘플 03 — CallbackGrab                                      -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<h1 class="chapter-title">6. 샘플 03 — CallbackGrab</h1>
+
+<p class="lead">
+새 프레임이 도착할 때마다 SDK 가 콜백 함수를 자동 호출하는 비동기 패턴입니다.
+C++ 에서는 <code>EGrabber&lt;CallbackSingleThread&gt;</code> 를 <strong>상속</strong> 하여 가상 함수
+<code>onNewBufferEvent</code> 를 override 하는 방식으로 콜백을 등록합니다.
+</p>
+
+<h2>학습 포인트</h2>
+<ul>
+  <li><code>EGrabber&lt;CallbackSingleThread&gt;</code> — 콜백 모델 (SDK 가 내부 스레드 자동 관리)</li>
+  <li><code>onNewBufferEvent(const NewBufferData&amp;)</code> override — 콜백 진입점</li>
+  <li><code>ScopedBuffer(*this, data)</code> — 콜백 안에서 받은 NewBufferData 를 RAII 로 감싸기</li>
+  <li><code>std::atomic&lt;long&gt;</code> — 락 없이 원자적 카운터 (C# Interlocked 와 동등)</li>
+  <li><code>std::this_thread::sleep_for</code> — 메인 스레드 폴링 대기</li>
+</ul>
+
+<h2>C++ 콜백 패턴 — EGrabber 상속</h2>
+<pre><code>// EGrabber&lt;CallbackSingleThread&gt; 를 상속해서 onNewBufferEvent override
+class CallbackGrabber : public EGrabber&lt;CallbackSingleThread&gt; {
+public:
+    using EGrabber&lt;CallbackSingleThread&gt;::EGrabber;   // 생성자 상속
+
+    std::atomic&lt;long&gt; received{0};
+
+    // 새 프레임 콜백 — SDK 내부 스레드에서 호출됨
+    void onNewBufferEvent(const NewBufferData&amp; data) override {
+        ScopedBuffer buf(*this, data);
+        uint64_t fid  = buf.getInfo&lt;uint64_t&gt;(gc::BUFFER_INFO_FRAMEID);
+        uint64_t ts   = buf.getInfo&lt;uint64_t&gt;(gc::BUFFER_INFO_TIMESTAMP);
+        size_t   size = buf.getInfo&lt;size_t&gt;  (gc::BUFFER_INFO_SIZE);
+
+        long n = ++received;
+        std::cout &lt;&lt; "[callback] frame " &lt;&lt; n
+                  &lt;&lt; " | FID=" &lt;&lt; fid
+                  &lt;&lt; " | size=" &lt;&lt; size &lt;&lt; " B"
+                  &lt;&lt; " | ts=" &lt;&lt; ts &lt;&lt; " us\n";
+    }
+};</code></pre>
+
+<h2>실행 흐름</h2>
+<pre><code>CallbackGrabber grabber(discovery.egrabbers(0));
+
+try { grabber.runScript("config-rg.js"); }   // 카메라 초기 설정 (있으면)
+catch (...) {}
+
+grabber.reallocBuffers(BUFFER_COUNT);
+grabber.start();   // 무한 그랩 — SDK 가 콜백 자동 디스패치
+
+// 메인은 N 장 받을 때까지 폴링
+while (grabber.received &lt; FRAMES_TO_GRAB) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+}
+
+grabber.stop();   // 콜백 스레드도 자동 정리</code></pre>
+
+<div class="note">
+  <span class="label">C# 대비 단순함</span>
+  C# 에서는 <code>RegisterEventCallback</code> + <code>EnableEvent</code> + <code>ProcessEventsAsync</code> +
+  <code>CancellationTokenSource</code> 까지 4단계가 필요했지만, C++ 에서는
+  <strong>template parameter 와 가상 함수 override</strong> 만으로 끝납니다.
+  스레드 라이프사이클은 SDK 가 <code>start()</code>/<code>stop()</code> 안에서 자동 관리합니다.
+</div>
+
+<h2>커스터마이징 포인트</h2>
+<ul>
+  <li><code>config-rg.js</code> — 카메라/보드 초기 설정 스크립트 (없으면 기본값 사용)</li>
+  <li><code>onNewBufferEvent</code> 내부 — 실제 검사 코드를 이 함수에 추가</li>
+  <li><code>BUFFER_COUNT</code> — 콜백 처리 속도에 맞춰 조정</li>
+</ul>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- 7. 샘플 04 — MultiCamera                                       -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<h1 class="chapter-title">7. 샘플 04 — MultiCamera</h1>
+
+<p class="lead">
+여러 대의 카메라를 동시에 그랩하는 패턴입니다. C++ 에서는
+<strong>각 카메라마다 EGrabber 자체를 상속한 <code>CameraUnit</code> 객체</strong> 를 만들어
+N개의 인스턴스로 병렬 그랩합니다. 인스턴스 메서드인 <code>onNewBufferEvent</code> 가 자동으로
+자기 객체의 카운터에 접근하므로 자연스럽고 충돌이 없습니다.
+</p>
+
+<h2>학습 포인트</h2>
+<ul>
+  <li>사용자 정의 클래스 — 카메라 1대를 <code>EGrabber&lt;CallbackSingleThread&gt;</code> 상속으로 캡슐화</li>
+  <li>RAII — 소멸자가 자동으로 그랩 정지/리소스 해제</li>
+  <li>인스턴스 메서드 콜백 — 각 객체가 자기 <code>count</code> 필드만 증가</li>
+  <li><code>std::vector&lt;std::unique_ptr&lt;CameraUnit&gt;&gt;</code> — N개 카메라 일괄 관리</li>
+  <li>범위 기반 for (<code>for (auto&amp; u : units)</code>) — 컬렉션 순회</li>
+</ul>
+
+<h2>CameraUnit 클래스 구조</h2>
+<pre><code>class CameraUnit : public EGrabber&lt;CallbackSingleThread&gt; {
+public:
+    int               cameraIndex;
+    std::string       modelName;
+    std::atomic&lt;long&gt; count{0};
+
+    CameraUnit(const EGrabberCameraInfo&amp; info, int idx)
+        : EGrabber&lt;CallbackSingleThread&gt;(info)
+        , cameraIndex(idx)
+    {
+        try { modelName = getString&lt;RemoteModule&gt;("DeviceModelName"); }
+        catch (...) { modelName = "(unknown)"; }
+
+        reallocBuffers(4);
+    }
+
+    // 콜백 — SDK 내부 스레드에서 호출. 인스턴스 메서드이므로 자기 count 만 증가
+    void onNewBufferEvent(const NewBufferData&amp; data) override {
+        ScopedBuffer buf(*this, data);
+        ++count;
+    }
+};</code></pre>
+
+<h2>핵심 — 인스턴스별 독립 카운터</h2>
+<p>
+콜백 메서드가 <strong>인스턴스 메서드</strong> 이므로, 메서드 안의 <code>count</code> 는 자동으로
+"내가 속한 객체의 count" 를 가리킵니다. 카메라 2대면 각자 자기 카운터만 증가합니다.
+별도 인덱스나 락 없이도 충돌이 발생하지 않습니다.
+</p>
+
+<h2>메인 흐름</h2>
+<pre><code>std::vector&lt;std::unique_ptr&lt;CameraUnit&gt;&gt; units;
+for (int i = 0; i &lt; n; ++i) {
+    auto u = std::make_unique&lt;CameraUnit&gt;(discovery.cameras(i), i);
+    std::cout &lt;&lt; "  [cam " &lt;&lt; i &lt;&lt; "] " &lt;&lt; u-&gt;modelName &lt;&lt; "\n";
+    units.push_back(std::move(u));
+}
+
+for (auto&amp; u : units) u-&gt;start();                            // 모두 동시 시작
+std::this_thread::sleep_for(std::chrono::seconds(5));
+for (auto&amp; u : units) u-&gt;stop();                             // 모두 동시 정지
+
+for (auto&amp; u : units) {
+    double fps = static_cast&lt;double&gt;(u-&gt;count.load()) / 5;
+    std::cout &lt;&lt; "  cam " &lt;&lt; u-&gt;cameraIndex
+              &lt;&lt; " (" &lt;&lt; u-&gt;modelName &lt;&lt; ")"
+              &lt;&lt; " : " &lt;&lt; u-&gt;count.load() &lt;&lt; " frames"
+              &lt;&lt; " (" &lt;&lt; fps &lt;&lt; " fps)\n";
+}
+// units 가 범위 밖으로 나가면 unique_ptr 들이 차례로 CameraUnit 소멸 → 자동 정리</code></pre>
+
+<h2>실행 출력 예시</h2>
+<pre>Producer        : Coaxlink
+Physical boards : 1
+Cameras found   : 2
+  [cam 0] VL-16K3.5X2-C60I-2
+  [cam 1] VL-16K3.5X2-C60I-2
+
+Starting grab for 5 seconds
+
+--- Results ---
+  cam 0 (VL-16K3.5X2-C60I-2) : 36 frames (7.2 fps)
+  cam 1 (VL-16K3.5X2-C60I-2) : 2880 frames (576 fps)</pre>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- 8. 샘플 05 — CameraParameters                                  -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<h1 class="chapter-title">8. 샘플 05 — CameraParameters</h1>
+
+<p class="lead">
+GenICam 표준에 따른 카메라 파라미터 읽기/쓰기 방법을 학습합니다.
+Width / Height / PixelFormat / ExposureTime / Gain / TriggerMode 등의 노드를 다룹니다.
+</p>
+
+<h2>핵심 API</h2>
+<p>C++ 에서는 <code>RemoteModule</code> 을 템플릿 파라미터로, 타입을 함수 이름으로 표현합니다.</p>
+<table>
+  <thead><tr><th>호출</th><th>용도</th></tr></thead>
+  <tbody>
+    <tr><td><code>grabber.getString&lt;RemoteModule&gt;("PixelFormat")</code></td><td>Enum 노드 읽기</td></tr>
+    <tr><td><code>grabber.getInteger&lt;RemoteModule&gt;("Width")</code></td><td>정수 노드 읽기 (반환 타입 <code>int64_t</code>)</td></tr>
+    <tr><td><code>grabber.getFloat&lt;RemoteModule&gt;("ExposureTime")</code></td><td>실수 노드 읽기 (반환 타입 <code>double</code>)</td></tr>
+    <tr><td><code>grabber.setString&lt;RemoteModule&gt;("TriggerMode", "Off")</code></td><td>Enum 노드 쓰기</td></tr>
+    <tr><td><code>grabber.setInteger&lt;RemoteModule&gt;("OffsetX", 0)</code></td><td>정수 노드 쓰기</td></tr>
+    <tr><td><code>grabber.setFloat&lt;RemoteModule&gt;("Gain", 1.0)</code></td><td>실수 노드 쓰기</td></tr>
+  </tbody>
+</table>
+
+<div class="note">
+  <span class="label">RemoteModule / InterfaceModule / DeviceModule</span>
+  C# 의 <code>grabber.Remote.Get</code> 처럼 모듈 객체를 분리하는 대신,
+  C++ 은 템플릿 파라미터로 <code>RemoteModule</code> / <code>InterfaceModule</code> /
+  <code>DeviceModule</code> 등을 지정합니다.
+</div>
+
+<h2>Helper 패턴 — 예외 흡수 + 결과 출력</h2>
+<pre><code>static void TrySetString(EGrabber&lt;&gt;&amp; g, const std::string&amp; name, const std::string&amp; v) {
+    try {
+        g.setString&lt;RemoteModule&gt;(name, v);
+        std::cout &lt;&lt; "  setString  " &lt;&lt; name &lt;&lt; " = \"" &lt;&lt; v &lt;&lt; "\"  OK\n";
+    }
+    catch (const std::exception&amp; e) {
+        std::cout &lt;&lt; "  setString  " &lt;&lt; name &lt;&lt; " = \"" &lt;&lt; v
+                  &lt;&lt; "\"  FAIL (" &lt;&lt; e.what() &lt;&lt; ")\n";
+    }
+}
+
+// 사용
+TrySetString (g, "PixelFormat",  "Mono8");
+TrySetInteger(g, "OffsetX",      0);
+TrySetFloat  (g, "ExposureTime", 5000.0);
+TrySetString (g, "TriggerMode",  "Off");</code></pre>
+
+<h2>현재 값을 그대로 다시 설정 (Width/Height)</h2>
+<p>라인스캔 / 고정 ROI 카메라에서 임의 해상도를 거부하는 경우, 현재 값을 읽어 동일하게 set 하는 패턴:</p>
+<pre><code>try {
+    int64_t curWidth  = g.getInteger&lt;RemoteModule&gt;("Width");
+    int64_t curHeight = g.getInteger&lt;RemoteModule&gt;("Height");
+    TrySetInteger(g, "Width",  curWidth);
+    TrySetInteger(g, "Height", curHeight);
+}
+catch (const std::exception&amp; e) {
+    std::cout &lt;&lt; "  Width/Height read failed: " &lt;&lt; e.what() &lt;&lt; "\n";
+}</code></pre>
+
+<h2>Dump 패턴 — 타입 모를 때 fallback</h2>
+<pre><code>static void Dump(EGrabber&lt;&gt;&amp; g, const std::string&amp; name) {
+    auto pad = name + std::string(22 - std::min&lt;size_t&gt;(name.size(), 22), ' ');
+    try { std::cout &lt;&lt; "  " &lt;&lt; pad &lt;&lt; " = " &lt;&lt; g.getString&lt;RemoteModule&gt;(name)  &lt;&lt; "\n"; return; } catch (...) {}
+    try { std::cout &lt;&lt; "  " &lt;&lt; pad &lt;&lt; " = " &lt;&lt; g.getInteger&lt;RemoteModule&gt;(name) &lt;&lt; "\n"; return; } catch (...) {}
+    try { std::cout &lt;&lt; "  " &lt;&lt; pad &lt;&lt; " = " &lt;&lt; g.getFloat&lt;RemoteModule&gt;(name)   &lt;&lt; "\n"; return; } catch (...) {}
+    std::cout &lt;&lt; "  " &lt;&lt; pad &lt;&lt; " = (n/a)\n";
+}</code></pre>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- 9. 샘플 06 — OpenCvProcessing                                  -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<h1 class="chapter-title">9. 샘플 06 — OpenCvProcessing (라이브 디스플레이)</h1>
+
+<p class="lead">
+OpenCV 의 <code>cv::imshow</code> 로 실시간 영상을 띄우는 첫 번째 GUI 샘플입니다.
+WinForms 같은 무거운 GUI 프레임워크 없이 <strong>OpenCV 한 줄</strong> 로
+크로스플랫폼 영상 표시가 가능합니다. 검사 시스템에서 디버그 / 시연 / 운영 모니터링
+용도로 가장 간단한 디스플레이 방식입니다.
+</p>
+
+<h2>키 조작</h2>
+<table>
+  <tbody>
+    <tr><td width="30%"><strong>ESC 또는 q</strong></td><td>종료</td></tr>
+    <tr><td><strong>s</strong></td><td>현재 프레임을 <code>snapshot_NNN.png</code> 로 저장</td></tr>
+    <tr><td><strong>X 버튼</strong></td><td>OpenCV 창 닫기 → 종료</td></tr>
+  </tbody>
+</table>
+
+<div class="warn">
+  <span class="label">주의 — OpenCV 창 포커스</span>
+  키 입력은 <strong>OpenCV 영상 창에 포커스가 있을 때만</strong> 인식됩니다.
+  콘솔에서 키를 눌러도 동작하지 않으므로 반드시 영상 창을 클릭하여 포커스를 주세요.
+  본 샘플은 시작 시 Windows API (<code>SetForegroundWindow</code>) 로 자동 포커스를 시도합니다.
+</div>
+
+<h2>아키텍처 — 단일 스레드 폴링 루프</h2>
+<div class="diagram">[main 스레드]
+    │
+    ScopedBuffer 로 프레임 pop (짧은 타임아웃 100ms)
+    │
+    buf.convert("BGR8")  →  ConvertedBuffer (자체 메모리)
+    │
+    cv::Mat 으로 wrap (메모리 복사 없음)
+    │
+    cv::resize 로 다운스케일 (최대 변 960px, INTER_AREA)
+    │
+    cv::imshow → 실시간 영상 창
+    │
+    cv::waitKey(1)  →  키 입력 / 창 이벤트 처리
+    │
+    ESC/q 누르면 종료, 's' 누르면 snapshot 저장</div>
+
+<h2>핵심 코드 패턴</h2>
+<pre><code>#include &lt;opencv2/core.hpp&gt;
+#include &lt;opencv2/imgproc.hpp&gt;
+#include &lt;opencv2/imgcodecs.hpp&gt;
+#include &lt;opencv2/highgui.hpp&gt;
+
+EGrabber&lt;&gt; grabber(discovery.egrabbers(0));
+grabber.reallocBuffers(BUFFER_COUNT);
+grabber.start();   // 무한 그랩
+
+cv::namedWindow(WINDOW_NAME, cv::WINDOW_NORMAL);
+cv::resizeWindow(WINDOW_NAME, 1280, 480);
+
+// Windows API 로 포커스 강제 부여 (waitKey 가 키 받으려면 창 포커스 필수)
+cv::imshow(WINDOW_NAME, cv::Mat::zeros(100, 100, CV_8UC3));
+cv::waitKey(1);
+if (HWND hwnd = FindWindowA(nullptr, WINDOW_NAME.c_str())) {
+    SetForegroundWindow(hwnd);
+}
+
+cv::Mat displayMat;
+bool running = true;
+while (running) {
+    try {
+        ScopedBuffer buf(grabber, 100);
+        ConvertedBuffer conv = buf.convert("BGR8");
+        int w = (int)conv.getWidth(), h = (int)conv.getHeight();
+
+        // cv::Mat 으로 wrap (복사 없음 — conv 가 살아있는 동안 안전)
+        cv::Mat src(h, w, CV_8UC3, conv.getPixels());
+
+        // 다운스케일 (최대 960px)
+        auto [dw, dh] = ComputeDisplaySize(w, h);
+        if (dw == w &amp;&amp; dh == h) src.copyTo(displayMat);
+        else cv::resize(src, displayMat, cv::Size(dw, dh), 0, 0, cv::INTER_AREA);
+    }
+    catch (const gentl_error&amp;) { /* timeout */ }
+
+    if (!displayMat.empty()) cv::imshow(WINDOW_NAME, displayMat);
+
+    int key = cv::waitKey(1);   // ★ 이 호출이 창 이벤트 + 키 입력 처리
+    if (key == 27 || key == 'q') running = false;
+    else if (key == 's' &amp;&amp; !displayMat.empty()) {
+        cv::imwrite("snapshot.png", displayMat);
+    }
+
+    // X 버튼 감지
+    if (cv::getWindowProperty(WINDOW_NAME, cv::WND_PROP_VISIBLE) &lt; 1)
+        running = false;
+}
+
+cv::destroyAllWindows();
+grabber.stop();</code></pre>
+
+<h2>디스플레이 노하우</h2>
+<ul>
+  <li><strong>짧은 타임아웃 (100ms)</strong> — 타임아웃 중에도 <code>waitKey</code> 가 빨리 돌아 창 응답성 유지</li>
+  <li><strong>이전 프레임 보존</strong> — 타임아웃 시에도 마지막 영상이 창에 유지됨 (검은 화면 깜빡임 방지)</li>
+  <li><strong>최대 변 다운스케일</strong> — 4K 라도 화면에는 960px 로 축소 (cv::imshow 부담 완화)</li>
+  <li><strong>cv::INTER_AREA</strong> — 축소 시 화질·속도 최적</li>
+  <li><strong>Windows 포커스 자동화</strong> — 시작 시 <code>SetForegroundWindow</code> 로 키 입력 즉시 가능</li>
+</ul>
+
+<h2>실행 출력 예시</h2>
+<pre>Producer : Coaxlink
+runScript skipped (config-rg.js not found, OK)
+
+Live display started.
+  &gt;&gt;&gt; Click on the OpenCV window first, then use these keys &lt;&lt;&lt;
+  [ESC] or [q] : quit
+  [s]          : save snapshot
+
+  frames=30  elapsed=4s  src=16384x1000  fps=7.51503
+  frames=60  elapsed=8s  src=16384x1000  fps=7.49328
+  ...
+
+--- Stopped ---
+  total frames : 75
+  duration     : 10.2 sec
+  avg fps      : 7.35
+  snapshots    : 2 saved</pre>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- 10. 샘플 07 — InspectionPipeline                               -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<h1 class="chapter-title">10. 샘플 07 — InspectionPipeline</h1>
+
+<p class="lead">
+검사 시스템에서 활용 가능한 <strong>3단계 파이프라인 패턴</strong> 의 한 가지 예시입니다.
+그랩 콜백은 최소한의 일만 하고 즉시 리턴하며, 검사 스레드가 사용자 검사 코드를 실행한 뒤
+메인 스레드가 30Hz 로 영상 + 히스토그램을 화면에 표시합니다.
+검사와 디스플레이가 분리되어 검사 latency 가 디스플레이 부담의 영향을 받지 않습니다.
+</p>
+
+<h2>3단계 파이프라인 아키텍처</h2>
+<div class="diagram">[① SDK 이벤트 스레드 — 그랩 콜백 (EGrabber&lt;CallbackSingleThread&gt; 가 관리)]
+   · ScopedBuffer 로 SDK 버퍼 점유
+   · buf.convert("BGR8") → ConvertedBuffer (자체 메모리)
+   · 통계 카운터 1회 증가 (std::atomic)
+   · std::queue 에 ConvertedBuffer enqueue (mutex 보호)
+   · std::condition_variable::notify_one() — 검사 스레드 깨움
+   · 큐 꽉 차면 드롭 + Drop 카운터 증가
+   · ScopedBuffer 소멸 → SDK 큐로 반환
+            ↓ inspection queue (std::queue + mutex + cv)
+            ↓
+[② 검사 스레드 (std::thread, 전용)]
+   · cv::wait — 큐에 항목 또는 종료 신호 대기
+   · 큐에서 dequeue
+   · ★ 사용자 검사 코드 실행 (본 샘플: 256-bin 8-bit 히스토그램)
+   · cv::resize 다운스케일 (최대 960px, INTER_AREA)
+   · displaySlot (std::unique_ptr&lt;DisplayItem&gt;) 에 publish — 단일 슬롯, 옛 결과 자동 폐기
+            ↓ display slot (single-slot, mutex)
+            ↓
+[③ 메인 스레드 (cv::waitKey(33) ≈ 30Hz)]
+   · displaySlot consume (단일 슬롯)
+   · ComposeCanvas → 영상 + 히스토그램 + 상태바 합성
+   · cv::imshow + cv::waitKey(33) — 키 입력 / 창 이벤트 처리
+   · ESC/q 종료, X 버튼 종료</div>
+
+<div class="note">
+  <span class="label">C# 4단계 → C++ 3단계</span>
+  C# 가이드의 4단계 (콜백 / 검사 / 디스플레이 워커 / UI 타이머) 중
+  C++ 에서는 "디스플레이 워커" 가 메인 스레드와 합쳐졌습니다.
+  C# 의 WinForms 는 UI 갱신이 반드시 UI 스레드에서 일어나야 했으나,
+  C++ 의 <code>cv::imshow</code> + <code>waitKey</code> 는 어느 스레드에서도 동작하므로
+  메인 루프가 직접 디스플레이를 처리할 수 있습니다.
+</div>
+
+<h2>버퍼 풀 사이징 (개념)</h2>
+<p>
+SDK DMA 버퍼 수 (<code>BUFFER_COUNT</code>) 와 검사 큐 용량 (<code>INSPECTION_QUEUE_CAPACITY</code>) 은
+검사 처리 시간이 길수록, 그랩 fps 가 높을수록 더 많이 필요합니다.
+검사 중 SDK 큐가 비지 않도록 충분한 in-flight 버퍼를 확보하는 것이 핵심 개념입니다.
+</p>
+<p>
+본 샘플은 <code>BUFFER_COUNT = 16</code>, <code>INSPECTION_QUEUE_CAPACITY = 16</code> 을 기본값으로 제공합니다.
+</p>
+
+<div class="warn">
+  <span class="label">주의</span>
+  적절한 값은 카메라 해상도·fps, 검사 알고리즘 복잡도, 운영 환경에 따라 크게 달라집니다.
+  실제 시스템에서는 검사 시간을 직접 측정한 뒤 충분한 여유를 두고 조정하시기 바랍니다.
+  본 가이드는 학습용 기본값만 제공하며, 실제 운영 값은 고객사 환경에서 검증하셔야 합니다.
+</div>
+
+<h2>사용자 검사 코드 진입점</h2>
+<p><code>InspectFrame()</code> 함수 본문에 검사 코드를 추가하시면 됩니다. SDK 인프라(스레드/큐/버퍼)는 손대지 않아도 됩니다.</p>
+
+<pre><code>static std::array&lt;int, 256&gt; InspectFrame(const ConvertedBuffer&amp; conv) {
+    const uint8_t* p = static_cast&lt;const uint8_t*&gt;(conv.getPixels());
+    size_t bytes = conv.getBufferSize();
+
+    // 본 샘플: 256-bin 히스토그램 (서브샘플링 ~200K 픽셀)
+    std::array&lt;int, 256&gt; hist{};
+    size_t stride = std::max&lt;size_t&gt;(1, bytes / 200'000);
+    for (size_t i = 0; i &lt; bytes; i += stride) hist[p[i]]++;
+
+    // ── 여기에 사용자 검사 알고리즘 추가 ──
+    //   · OpenCV Mat 으로 wrap:
+    //       cv::Mat mat((int)conv.getHeight(), (int)conv.getWidth(),
+    //                   CV_8UC3, (void*)p);
+    //   · 결함 검출, 패턴 매칭, OCR, NG/OK 판정 등
+
+    return hist;
+}</code></pre>
+
+<h2>핵심 — 콜백 큐 동기화 (C++ 의 BlockingCollection 대체)</h2>
+<pre><code>// PipelineGrabber 클래스 안
+std::queue&lt;ConvertedBuffer&gt;  inspectionQueue;
+std::mutex                   inspectionMutex;
+std::condition_variable      inspectionCv;
+
+// 콜백 (SDK 스레드)
+void onNewBufferEvent(const NewBufferData&amp; data) override {
+    ScopedBuffer buf(*this, data);
+    ConvertedBuffer conv = buf.convert("BGR8");
+
+    {
+        std::lock_guard&lt;std::mutex&gt; lock(inspectionMutex);
+        if (inspectionQueue.size() &gt;= INSPECTION_QUEUE_CAPACITY) {
+            ++droppedFrames;   // 큐 꽉참 — 드롭
+            return;
+        }
+        inspectionQueue.push(std::move(conv));
+    }
+    inspectionCv.notify_one();   // 검사 스레드 깨움
+}
+
+// 검사 스레드 (std::thread)
+while (true) {
+    std::unique_lock&lt;std::mutex&gt; lock(inspectionMutex);
+    inspectionCv.wait(lock, [&amp;]{
+        return !inspectionQueue.empty() || !running;
+    });
+    if (!running &amp;&amp; inspectionQueue.empty()) break;
+
+    ConvertedBuffer conv = std::move(inspectionQueue.front());
+    inspectionQueue.pop();
+    lock.unlock();
+
+    // ... 검사 + 디스플레이 슬롯에 publish ...
+}</code></pre>
+
+<h2>히스토그램 합성 표시</h2>
+<p>
+메인 스레드는 디스플레이 슬롯에서 <code>DisplayItem</code> 을 꺼내
+<code>ComposeCanvas</code> 로 한 장의 합성 영상을 만든 뒤 cv::imshow 합니다:
+</p>
+<ul>
+  <li><strong>상단</strong>: 다운스케일된 라이브 영상 (BGR)</li>
+  <li><strong>구분선</strong></li>
+  <li><strong>중단</strong>: 256-bin 라임그린 막대 차트 (자동 스케일)</li>
+  <li><strong>하단 상태바</strong>: <code>src WxH | frame N | inspect X.XX ms</code></li>
+</ul>
+
+<h2>콘솔 stats (1초마다)</h2>
+<pre>frames=575  fps~575  Q=2/16  Drop=0</pre>
+<ul>
+  <li><strong>Q</strong> : 검사 큐 현재 깊이 / 용량 (꽉차면 검사가 그랩을 못 따라옴)</li>
+  <li><strong>Drop</strong> : 드롭 누적 (0 유지가 이상적)</li>
+</ul>
+
+<h2>종료 시퀀스</h2>
+<p>안전한 정리를 위해 다음 순서로 처리합니다:</p>
+<ol>
+  <li>메인 루프 종료 (<code>running = false</code>)</li>
+  <li><code>grabber.stop()</code> — 새 콜백 차단</li>
+  <li><code>grabber.running = false; inspectionCv.notify_all();</code> — 검사 스레드 깨움</li>
+  <li><code>inspectionThread.join()</code> — 검사 스레드 완료 대기</li>
+  <li><code>cv::destroyAllWindows()</code> — OpenCV 창 정리</li>
+  <li>RAII 가 ConvertedBuffer / EGrabber / EGenTL 등 자동 해제</li>
+</ol>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- 11. 트러블슈팅                                                  -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<h1 class="chapter-title">11. 트러블슈팅</h1>
+
+<h2>빌드 단계 (Visual Studio)</h2>
+<table>
+  <thead><tr><th>증상</th><th>원인 / 해결</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>'EGrabber.h': 포함 파일을 열 수 없습니다</code></td>
+      <td>Euresys eGrabber 인스톨러로 설치되었는지 확인. <code>Directory.Build.props</code> 의 <code>EGrabberDir</code> 경로가 올바른지 확인 (<code>%EGRABBER_DIR%</code>)</td>
+    </tr>
+    <tr>
+      <td><code>'opencv2/core.hpp': 포함 파일을 열 수 없습니다</code></td>
+      <td>vcpkg 가 설치 + <code>integrate install</code> 됐는지 확인. opencv4 의 헤더가 <code>include/opencv4/</code> 서브폴더에 있어 06/07 의 vcxproj 는 명시적 include 경로를 추가해야 합니다 (이미 적용됨)</td>
+    </tr>
+    <tr>
+      <td>OpenCV 빌드가 매우 오래 걸림 (30분+)</td>
+      <td>vcpkg 첫 설치는 17개 의존 패키지를 소스에서 빌드합니다. 정상 동작이니 기다리세요. 이후 빌드는 캐시 활용으로 빠릅니다.</td>
+    </tr>
+    <tr>
+      <td>vcpkg 설치 후에도 OpenCV 찾을 수 없음</td>
+      <td><code>%USERPROFILE%\vcpkg</code> 외 경로에 설치한 경우 06/07 의 <code>VcpkgRoot</code> 속성 수정 또는 환경변수 설정 필요</td>
+    </tr>
+    <tr>
+      <td>플랫폼이 <code>Win32</code> 라 빌드 실패</td>
+      <td>솔루션 플랫폼을 <strong>x64</strong> 로 변경하고 다시 빌드 (SDK 는 x64 전용)</td>
+    </tr>
+    <tr>
+      <td>한글 주석 컴파일러 경고 (C4819)</td>
+      <td><code>Directory.Build.props</code> 에 이미 <code>/utf-8</code> 옵션 적용됨. 발생 시 vcxproj 가 props 를 import 하는지 확인</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>실행 단계</h2>
+<table>
+  <thead><tr><th>증상</th><th>원인 / 해결</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><code>No grabber available</code> / <code>No grabber found</code></td>
+      <td>보드 미장착 — PlayLink 시뮬레이터로 자동 폴백 됨. PlayLink 도 실패하면 SDK 재설치 확인</td>
+    </tr>
+    <tr>
+      <td>OpenCV 샘플 실행 시 <code>opencv_core4.dll</code> 찾을 수 없음</td>
+      <td>vcpkg <code>VcpkgApplocalDeps=true</code> 가 빌드 시 자동 복사. 실패 시 솔루션 정리(Clean) → 재빌드</td>
+    </tr>
+    <tr>
+      <td>그랩이 시작되지만 프레임이 안 옴 / 타임아웃만 발생</td>
+      <td>카메라 전원 / 케이블 / 트리거 신호 확인. <code>config-rg.js</code> 미적용 가능성</td>
+    </tr>
+    <tr>
+      <td>F5 실행 후 콘솔 창이 즉시 닫힘</td>
+      <td>샘플은 종료 전 <code>std::cin.get()</code> 대기. 그래도 닫히면 <span class="kbd">Ctrl</span> + <span class="kbd">F5</span> (디버그하지 않고 시작) 사용</td>
+    </tr>
+    <tr>
+      <td>OpenCV 창에서 ESC/q 키 안 먹음 (06, 07)</td>
+      <td>OpenCV 창에 포커스가 없음. 영상 창을 클릭한 후 키 입력. 본 샘플은 <code>SetForegroundWindow</code> 로 자동 포커스 시도</td>
+    </tr>
+    <tr>
+      <td>OpenCV 창이 안 보임</td>
+      <td>다른 창에 가려져 있을 수 있음. 작업 표시줄에서 확인. <code>cv::namedWindow</code> 후 <code>cv::resizeWindow</code> 적용 여부 확인</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>운영 단계</h2>
+<table>
+  <thead><tr><th>증상</th><th>원인 / 해결</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>FPS 가 카메라 설정값보다 낮음</td>
+      <td>SDK 버퍼 부족 가능성. <code>BUFFER_COUNT</code> 를 늘려서 확인</td>
+    </tr>
+    <tr>
+      <td>드롭 카운트 지속 증가 (샘플 07)</td>
+      <td>검사 처리 시간이 1/fps 보다 김. 검사 알고리즘 최적화 또는 큐 크기 조정 필요</td>
+    </tr>
+    <tr>
+      <td>메모리 사용량 계속 증가</td>
+      <td>큐에 ConvertedBuffer 가 계속 쌓이고 있을 가능성. 검사 스레드가 잘 돌고 있는지 / 드롭 정책이 동작하는지 확인</td>
+    </tr>
+    <tr>
+      <td>종료 시 멈춤 / 데드락</td>
+      <td><code>std::condition_variable::notify_all()</code> 가 종료 신호 후 호출되는지 확인. <code>std::thread::join()</code> 순서 확인</td>
+    </tr>
+    <tr>
+      <td>BufferLost 이벤트 발생</td>
+      <td>SDK 큐 오버플로우 가능성. 콜백을 더 가볍게 만들거나 버퍼 수(<code>BUFFER_COUNT</code>) 증가</td>
+    </tr>
+    <tr>
+      <td>06/07 가 라인스캔 카메라에서 영상이 가로로 너무 김</td>
+      <td>16K×1 라인스캔은 다운스케일 후에도 가로 폭이 큼. <code>cv::namedWindow</code> 의 초기 크기 조정 또는 사용자 직접 리사이즈</td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- 12. 부록 — 빠른 참조                                            -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<h1 class="chapter-title">12. 부록 — 빠른 참조</h1>
+
+<h2>헤더 / 네임스페이스</h2>
+<pre><code>#include &lt;EGrabber.h&gt;
+#include &lt;EGrabberDiscovery.h&gt;
+using namespace Euresys;       // EGrabber, EGenTL, Coaxlink(), RemoteModule 등</code></pre>
+
+<h2>SDK 초기화</h2>
+<pre><code>EGenTL gentl(Coaxlink());                          // 또는 Playlink()
+EGrabberDiscovery discovery(gentl);
+discovery.discover();
+EGrabber&lt;&gt; grabber(discovery.egrabbers(0));         // CallbackOnDemand (폴링)</code></pre>
+
+<h2>파라미터 읽기 / 쓰기</h2>
+<pre><code>grabber.getString&lt;RemoteModule&gt;("PixelFormat");
+grabber.getInteger&lt;RemoteModule&gt;("Width");        // int64_t 반환
+grabber.getFloat&lt;RemoteModule&gt;("ExposureTime");   // double 반환
+grabber.setString&lt;RemoteModule&gt;("TriggerMode", "Off");
+grabber.setInteger&lt;RemoteModule&gt;("OffsetX", 0);
+grabber.setFloat&lt;RemoteModule&gt;("Gain", 1.0);</code></pre>
+
+<h2>그랩 시작 / 정지</h2>
+<pre><code>grabber.reallocBuffers(N);         // DMA 버퍼 N개
+grabber.start();                   // 무한 그랩 (frameCount=GENTL_INFINITE)
+grabber.start(N, true);            // N장 후 자동 정지
+grabber.stop();                    // 명시적 정지</code></pre>
+
+<h2>폴링 그랩 (EGrabber&lt;&gt; / CallbackOnDemand)</h2>
+<pre><code>ScopedBuffer buf(grabber, timeoutMs);
+uint64_t fid  = buf.getInfo&lt;uint64_t&gt;(gc::BUFFER_INFO_FRAMEID);
+uint64_t ts   = buf.getInfo&lt;uint64_t&gt;(gc::BUFFER_INFO_TIMESTAMP);
+void*    base = buf.getInfo&lt;void*&gt;   (gc::BUFFER_INFO_BASE);
+size_t   size = buf.getInfo&lt;size_t&gt;  (gc::BUFFER_INFO_SIZE);
+// buf 의 소멸자가 SDK 큐에 자동 반환</code></pre>
+
+<h2>콜백 그랩 (EGrabber&lt;CallbackSingleThread&gt; 상속)</h2>
+<pre><code>class MyGrabber : public EGrabber&lt;CallbackSingleThread&gt; {
+public:
+    using EGrabber&lt;CallbackSingleThread&gt;::EGrabber;
+
+    void onNewBufferEvent(const NewBufferData&amp; data) override {
+        ScopedBuffer buf(*this, data);
+        // 처리 ...
+    }
+};
+
+MyGrabber g(info);
+g.reallocBuffers(N);
+g.start();        // 콜백 자동 시작
+// ... 동작 ...
+g.stop();         // 콜백 자동 종료</code></pre>
+
+<h2>BGR8 변환</h2>
+<pre><code>ConvertedBuffer conv = buf.convert("BGR8");
+void* pixels = conv.getPixels();
+int w = (int)conv.getWidth();
+int h = (int)conv.getHeight();
+size_t bytes = conv.getBufferSize();</code></pre>
+
+<h2>OpenCV Mat 으로 wrap (메모리 복사 없음)</h2>
+<pre><code>// Mono8 — 단일 채널
+cv::Mat mat(h, w, CV_8UC1, basePtr);
+
+// BGR8 / RGB8 — 3 채널
+cv::Mat mat(h, w, CV_8UC3, basePtr);
+
+// 주의 — wrap 한 cv::Mat 은 ConvertedBuffer 가 살아있는 동안만 유효.
+// 독립 메모리가 필요하면 .clone() 호출
+cv::Mat copy = mat.clone();</code></pre>
+
+<h2>OpenCV 실시간 디스플레이</h2>
+<pre><code>cv::namedWindow("Live", cv::WINDOW_NORMAL);
+cv::resizeWindow("Live", 1280, 480);
+
+while (running) {
+    // ... 프레임 받기 ...
+    cv::imshow("Live", img);
+    int key = cv::waitKey(1);   // 1ms 키 입력 폴링 + 창 이벤트 처리
+    if (key == 27 || key == 'q') break;
+}
+cv::destroyAllWindows();</code></pre>
+
+<h2>스레드 안전 카운터 (C# Interlocked 대체)</h2>
+<pre><code>#include &lt;atomic&gt;
+std::atomic&lt;long&gt; counter{0};
+
+++counter;              // 원자적 증가
+long n = counter.load(); // 원자적 읽기</code></pre>
+
+<h2>스레드 + 큐 + 조건 변수 (BlockingCollection 대체)</h2>
+<pre><code>#include &lt;thread&gt;
+#include &lt;queue&gt;
+#include &lt;mutex&gt;
+#include &lt;condition_variable&gt;
+
+std::queue&lt;ConvertedBuffer&gt; queue;
+std::mutex                  mutex_;
+std::condition_variable     cv_;
+std::atomic&lt;bool&gt;           running{true};
+
+// Producer
+{
+    std::lock_guard&lt;std::mutex&gt; lock(mutex_);
+    queue.push(std::move(item));
+}
+cv_.notify_one();
+
+// Consumer
+std::unique_lock&lt;std::mutex&gt; lock(mutex_);
+cv_.wait(lock, [&amp;]{ return !queue.empty() || !running; });
+auto item = std::move(queue.front());
+queue.pop();</code></pre>
+
+<h2>주요 BUFFER_INFO_CMD 상수 (gc:: 네임스페이스)</h2>
+<table>
+  <tbody>
+    <tr><td><code>gc::BUFFER_INFO_BASE</code></td><td>픽셀 데이터 시작 포인터 (void*)</td></tr>
+    <tr><td><code>gc::BUFFER_INFO_SIZE</code></td><td>버퍼 크기 (바이트, size_t)</td></tr>
+    <tr><td><code>gc::BUFFER_INFO_WIDTH</code></td><td>가로 픽셀 수 (size_t)</td></tr>
+    <tr><td><code>gc::BUFFER_INFO_DELIVERED_HEIGHT</code></td><td>실제 전달된 세로 픽셀 수 (size_t)</td></tr>
+    <tr><td><code>gc::BUFFER_INFO_FRAMEID</code></td><td>프레임 순번 (uint64_t, 0 부터 시작)</td></tr>
+    <tr><td><code>gc::BUFFER_INFO_TIMESTAMP</code></td><td>타임스탬프 (us, uint64_t)</td></tr>
+    <tr><td><code>gc::BUFFER_INFO_PIXELFORMAT</code></td><td>픽셀 포맷 코드 (uint64_t)</td></tr>
+  </tbody>
+</table>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<!-- COMPANY INFO                                                   -->
+<!-- ════════════════════════════════════════════════════════════ -->
+<div class="company-info">
+  <h1>회사 정보</h1>
+
+  <div class="info-card">
+    <div class="company-name">B2S Co., Ltd. &middot; 비투에스</div>
+
+    <div class="row">
+      <div class="label">ADDRESS</div>
+      <div class="value">경기도 광명시 일직로 43 (일직동), 광명역 GIDC C동 407호</div>
+    </div>
+    <div class="row">
+      <div class="label">TEL</div>
+      <div class="value">+82.6914.6363</div>
+    </div>
+    <div class="row">
+      <div class="label">FAX</div>
+      <div class="value">+82.6914.6364</div>
+    </div>
+    <div class="row">
+      <div class="label">EMAIL</div>
+      <div class="value">b2s@b2s.kr</div>
+    </div>
+  </div>
+
+  <p class="closing">
+    본 문서에 관한 문의 사항은 위 연락처로 연락 주시기 바랍니다.<br>
+    &copy; 2026 B2S Co., Ltd. All Rights Reserved.
+  </p>
+</div>
+
+</body>
+</html>

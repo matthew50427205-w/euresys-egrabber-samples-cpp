@@ -12,6 +12,10 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "04_MultiCamera", "04_MultiC
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "05_CameraParameters", "05_CameraParameters\05_CameraParameters.vcxproj", "{A1010001-0000-0000-0000-000000000005}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "06_OpenCvProcessing", "06_OpenCvProcessing\06_OpenCvProcessing.vcxproj", "{A1010001-0000-0000-0000-000000000006}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "07_InspectionPipeline", "07_InspectionPipeline\07_InspectionPipeline.vcxproj", "{A1010001-0000-0000-0000-000000000007}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -38,6 +42,14 @@ Global
 		{A1010001-0000-0000-0000-000000000005}.Debug|x64.Build.0 = Debug|x64
 		{A1010001-0000-0000-0000-000000000005}.Release|x64.ActiveCfg = Release|x64
 		{A1010001-0000-0000-0000-000000000005}.Release|x64.Build.0 = Release|x64
+		{A1010001-0000-0000-0000-000000000006}.Debug|x64.ActiveCfg = Debug|x64
+		{A1010001-0000-0000-0000-000000000006}.Debug|x64.Build.0 = Debug|x64
+		{A1010001-0000-0000-0000-000000000006}.Release|x64.ActiveCfg = Release|x64
+		{A1010001-0000-0000-0000-000000000006}.Release|x64.Build.0 = Release|x64
+		{A1010001-0000-0000-0000-000000000007}.Debug|x64.ActiveCfg = Debug|x64
+		{A1010001-0000-0000-0000-000000000007}.Debug|x64.Build.0 = Debug|x64
+		{A1010001-0000-0000-0000-000000000007}.Release|x64.ActiveCfg = Release|x64
+		{A1010001-0000-0000-0000-000000000007}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionInBuild = FALSE

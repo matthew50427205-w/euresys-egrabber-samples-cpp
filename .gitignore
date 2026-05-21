@@ -24,5 +24,14 @@ Release/
 */Release/
 */x64/
 
-# vcpkg (06 will use this)
+# Shared MSBuild build folder (Directory.Build.props 가 통일된 출력 위치)
+build/
+
+# vcpkg
 vcpkg_installed/
+
+# Node tooling for PDF generation (docs/_pdfgen)
+node_modules/
+
+# PDF 생성 중 임시 디버그 파일
+_cover_debug.html
